@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>হাওয়ার জানালা</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Material+Symbols+Rounded:FILL@1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0d1020;color:#fff;font-family:'Hind Siliguri',system-ui,sans-serif;touch-action:none;user-select:none}
+video#v{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .4s,transform .4s}
+i{font-family:'Material Symbols Rounded';font-style:normal;overflow:hidden}
+.glass{background:linear-gradient(160deg,rgba(90,90,105,.55),rgba(30,30,42,.68));backdrop-filter:blur(26px) saturate(1.6);border:1px solid rgba(255,255,255,.22);box-shadow:0 20px 50px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.25);border-radius:28px}
+.win{position:fixed;width:340px;animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{opacity:0;scale:.7;filter:blur(8px)}}
+.win.out{opacity:0;scale:.8;transition:.2s}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 4px 18px;font-weight:600;font-size:17px}
+.body{padding:8px 14px 14px;max-height:58vh;overflow:auto;touch-action:pan-y;text-align:center}
+button{font:inherit;color:#fff;background:rgba(255,255,255,.16);border:0;border-radius:99px;padding:7px 13px;margin:2px;transition:.2s cubic-bezier(.2,1.6,.4,1)}
+button.hot,button:active{scale:1.15;background:rgba(255,255,255,.34)}
+.app{background:none!important;padding:4px;font-size:12px;width:64px;border-radius:16px}
+.app i{display:grid;place-items:center;width:46px;height:46px;margin:auto;border-radius:14px;font-size:27px;background:linear-gradient(160deg,hsl(var(--h) 90% 66%),hsl(var(--h) 80% 45%));box-shadow:0 6px 14px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.45)}
+.groups{display:flex;gap:8px;align-items:stretch}
+.group{background:rgba(255,255,255,.08);border-radius:20px;padding:6px;width:150px;display:flex;flex-wrap:wrap;align-content:flex-start}
+.group b{width:100%;font-size:12px;opacity:.7}
+#dock{position:fixed;left:50%;bottom:10px;translate:-50% 0;display:flex;align-items:center;padding:6px 14px;white-space:nowrap;animation:pop .6s}
+#info{text-align:center;margin-right:8px;font-size:11px}#info b{display:block;font-size:19px}
+textarea,input{width:100%;background:rgba(0,0,0,.3);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:8px;font:inherit}
+video.media,img.media,iframe{width:100%;max-height:45vh;border:0;border-radius:16px}iframe{aspect-ratio:16/9}
+.big{font-size:40px;font-weight:600}
+#cur{position:fixed;width:28px;height:28px;margin:-14px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 14px #7fe0ff;display:none;z-index:9;pointer-events:none;transition:scale .15s}
+#cur.pinch{background:#7fe0ff;scale:.6}
+#msg{position:fixed;top:6px;width:100%;text-align:center;font-size:13px;text-shadow:0 1px 4px #000;pointer-events:none}
+#start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#3b3f8f,#0d1020 70%)}
+</style></head><body>
+<video id="v" playsinline muted></video><div id="msg"></div><div id="wins"></div>
+<div id="dock" class="glass"><div id="info"><b id="time"></b><span id="bat"></span></div></div><div id="cur"></div>
+<div id="start"><div class="big">হাওয়ার জানালা</div><p>ফোন আড়াআড়ি করে ধরুন</p><button id="go">শুরু করুন</button></div>
+<script type="module">
+const $=s=>document.querySelector(s),v=$('#v'),cur=$('#cur'),msg=$('#msg'),wins=new Set();
+let yaw=0,pitch=0,base=null,swipeX=0,swipeY=0,hand=null,lm=null,pinch=false,drag=null,cx=0,cy=0,last=-1,field=null,rec=null,zoom=1;
+const ppd=()=>innerWidth/70,wrap=a=>((a+540)%360)-180;
+function orient(e){
+ if(e.alpha==null)return;
+ const r=Math.PI/180,a=e.alpha*r,b=e.beta*r,g=e.gamma*r;
+ const x=-(Math.cos(a)*Math.sin(g)+Math.sin(a)*Math.sin(b)*Math.cos(g));
+ const y=-(Math.sin(a)*Math.sin(g)-Math.cos(a)*Math.sin(b)*Math.cos(g));
+ const z=-Math.cos(b)*Math.cos(g);
+ const h=Math.atan2(x,y)/r;
+ if(base===null)base=h;
+ yaw=wrap(h-base); pitch=Math.asin(Math.max(-1,Math.min(1,z)))/r;
+}
+
+
+const go=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.click()};
+const save=(blob,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=n;a.click()};
+const btn=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b};
+function win(title,html=''){
+ let w=[...wins].find(w=>w.title_===title);if(w)close(w);
+ w=document.createElement('div');w.className='win glass';w.title_=title;
+ w.innerHTML=`<div class="bar">${title}<button>✕</button></div><div class="body">${html}</div>`;
+ w.querySelector('button').onclick=()=>close(w);
+ w.yaw=yaw+swipeX;w.pitch=pitch+swipeY+3;$('#wins').append(w);wins.add(w);
+ return w.querySelector('.body');
+}
+function close(w){wins.delete(w);w.classList.add('out');setTimeout(()=>w.remove(),200)}
+function pick(title,type,show){const b=win(title);const i=document.createElement('input');i.type='file';i.accept=type;i.onchange=()=>i.files[0]&&show(b,i.files[0]);b.append(i,' ফাইল বাছতে আঙুল দিয়ে ছুঁন')}
+function media(b,f){const e=document.createElement(f.type.startsWith('video')?'video':'img');e.className='media';e.controls=true;e.src=URL.createObjectURL(f);b.append(e)}
+function note(title,key){const b=win(title,'<textarea rows="6"></textarea>'),t=b.firstChild;field=t;t.onfocus=()=>field=t;t.value=localStorage.getItem(key)||'';t.oninput=()=>localStorage.setItem(key,t.value);return b}
+function ask(title,hint,label,fn){const b=win(title,`<input placeholder="${hint}">`),t=b.firstChild;field=t;t.onfocus=()=>field=t;b.append(btn(label,()=>fn(t.value.trim(),b)))}
+const A={
+Notes:['description',45,()=>note('Notes','note')],
+Hisab:['calculate',28,()=>{const b=win('Hisab','<div class="big">0</div>'),o=b.firstChild;let e='';for(const k of '789/456*123-0.=+C'){b.append(btn(k,()=>{if(k==='C')e='';else if(k==='='){try{e=String(+Function('return '+e)().toFixed(8)*1)}catch{e=''}}else e+=k;o.textContent=e||0}))}}],
+Script:['subject',160,()=>{const b=note('Script','script'),t=b.firstChild;let id;b.append(btn('স্ক্রল চালু / বন্ধ',()=>{if(id){clearInterval(id);id=0}else id=setInterval(()=>t.scrollTop++,60)}))}],
+Keyboard:['keyboard',220,()=>{const b=win('Keyboard');for(const k of [...'qwertyuiopasdfghjklzxcvbnm','space','⌫'])b.append(btn(k,()=>{if(!field?.isConnected)return;field.value=k==='⌫'?field.value.slice(0,-1):field.value+(k==='space'?' ':k);field.dispatchEvent(new Event('input'))}))}],
+Ghori:['schedule',240,()=>{const b=win('Ghori','<div class="big"></div>'),o=b.firstChild;const f=()=>{o.textContent=new Date().toLocaleTimeString('bn-BD');if(o.isConnected)setTimeout(f,500)};setTimeout(f)}],
+Onubad:['translate',325,()=>ask('Onubad','ইংরেজি বা বাংলা লিখুন','অনুবাদ করুন',q=>go('https://translate.google.com/?sl=auto&tl='+(/[\u0980-\u09ff]/.test(q)?'en':'bn')+'&text='+encodeURIComponent(q)))],
+Photo:['photo_library',15,()=>pick('Photo','image/*,video/*',media)],
+Durbin:['search',200,()=>{zoom=zoom>=3?1:zoom+1;v.style.transform=`scale(${zoom})`;msg.textContent=zoom>1?zoom+'× জুম':''}],
+Jayga:['eco',135,()=>{const b=win('Jayga','খোঁজা হচ্ছে…');navigator.geolocation.getCurrentPosition(p=>{const q=p.coords.latitude+','+p.coords.longitude;b.textContent=q;b.append(btn('ম্যাপে দেখুন',()=>go('https://maps.google.com/?q='+q)))},()=>b.textContent='লোকেশন অনুমতি দিন')}],
+Sajao:['dashboard',185,()=>{let i=0;for(const w of wins){w.yaw=yaw+swipeX+(i++-(wins.size-1)/2)*30;w.pitch=pitch+swipeY+3}}],
+Record:['videocam',5,()=>{if(rec){rec.stop();rec=null;return}if(!v.srcObject)return;const d=[];rec=new MediaRecorder(v.srcObject);rec.ondataavailable=e=>d.push(e.data);rec.onstop=()=>{msg.textContent='';save(new Blob(d,{type:d[0].type}),'record.webm')};rec.start();msg.textContent='● রেকর্ড হচ্ছে, থামাতে আবার Record চাপুন'}],
+Shamne:['my_location',200,()=>{for(const w of wins){w.yaw=yaw+swipeX;w.pitch=pitch+swipeY+3}}],
+Computer:['computer',225,()=>go('https://remotedesktop.google.com/access')],
+Control:['tune',215,()=>{const b=win('Control');for(const [n,f] of [['উজ্জ্বল','brightness(1.4)'],['অন্ধকার','brightness(.5)'],['স্বাভাবিক','']])b.append(btn(n,()=>v.style.filter=f))}],
+Lens:['visibility',235,()=>{const b=win('Lens');for(const [n,f] of [['সাদাকালো','grayscale(1)'],['উষ্ণ','sepia(.6)'],['রঙিন','saturate(2)'],['ঝাপসা','blur(12px)'],['স্বাভাবিক','']])b.append(btn(n,()=>v.style.filter=f))}],
+Settings:['settings',220,()=>win('Settings').append(btn('ফুলস্ক্রিন',()=>document.documentElement.requestFullscreen()),btn('নতুন করে চালু',()=>location.reload()))],
+'Ber hou':['logout',260,()=>{v.srcObject?.getTracks().forEach(t=>t.stop());location.reload()}],
+YouTube:['play_arrow',0,()=>ask('YouTube','ভিডিওর লিংক বা খোঁজার শব্দ','চালান',(q,b)=>{const id=q.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);if(!id)return go('https://youtube.com/results?search_query='+encodeURIComponent(q));b.innerHTML=`<iframe allow="autoplay;fullscreen" src="https://www.youtube.com/embed/${id[1]}?autoplay=1"></iframe>`})],
+Browser:['near_me',200,()=>ask('Browser','ঠিকানা বা খোঁজার শব্দ','খুলুন',q=>go(/^\S+\.\S+$/.test(q)?'https://'+q.replace(/^https?:\/\//,''):'https://www.google.com/search?q='+encodeURIComponent(q)))],
+Cinema:['movie',260,()=>pick('Cinema','video/*',media)],
+Kopa:['videocam_off',345,()=>{const t=v.srcObject?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;msg.textContent=t.enabled?'':'ক্যামেরা ঢাকা'}}],
+Apps:['apps',145,()=>panel('Apps',[['ফোন',['Call','SMS','Contacts','Mail','Camera']],['অ্যাপ',['Maps','WhatsApp','Play Store','Photo','Files']]])],
+Aro:['more_horiz',220,()=>panel('Aro',[['কাজ',['Notes','Hisab','Script','Keyboard','Ghori','Onubad']],['দেখা',['Photo','Durbin','Jayga','Sajao','Record']],['ফোন',['Shamne','Computer','Control','Lens','Settings','Ber hou']]])],
+Call:['call',130,()=>go('tel:')],SMS:['sms',210,()=>go('sms:')],Mail:['mail',5,()=>go('mailto:')],
+Contacts:['contacts',30,async()=>{const b=win('Contacts');if(!navigator.contacts)return b.textContent='এই ব্রাউজারে কন্টাক্ট খোলা যায় না';const [c]=await navigator.contacts.select(['name','tel']);if(c)b.append(btn(c.name+' কে কল',()=>go('tel:'+c.tel[0])))}],
+Camera:['photo_camera',260,()=>{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;if(!c.width)return;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>save(b,'photo.jpg'),'image/jpeg');msg.textContent='ছবি সেভ হয়েছে';setTimeout(()=>msg.textContent='',1500)}],
+Maps:['map',110,()=>go('https://maps.google.com')],WhatsApp:['chat',140,()=>go('https://wa.me/')],
+'Play Store':['shop',180,()=>go('https://play.google.com/store')],
+Files:['folder',48,()=>pick('Files','*/*',(b,f)=>/^(image|video)/.test(f.type)?media(b,f):b.append(f.name))]
+};
+function icon(n){const b=document.createElement('button');b.className='app';b.style.setProperty('--h',A[n][1]);b.innerHTML=`<i>${A[n][0]}</i>${n}`;b.onclick=A[n][2];return b}
+function panel(title,groups){
+ const b=win(title,'<div class="groups"></div>');b.parentNode.style.width=groups.length*158+28+'px';
+ for(const [name,list] of groups){const g=document.createElement('div');g.className='group';g.append(...list.map(icon));g.insertAdjacentHTML('beforeend',`<b>${name}</b>`);b.firstChild.append(g)}
+}
+$('#dock').append(...['YouTube','Browser','Cinema','Kopa','Apps','Aro'].map(icon));
+navigator.getBattery?.().then(x=>{const f=()=>$('#bat').textContent='চার্জ '+Math.round(x.level*100)+'%';f();x.onlevelchange=f});
+// আঙুল দিয়ে সোয়াইপ করেও চারপাশ দেখা যায়
+let t=null;
+addEventListener('pointerdown',e=>{if(!e.target.closest('.glass,#start'))t=[e.clientX,e.clientY]});
+addEventListener('pointerup',()=>t=null);
+addEventListener('pointermove',e=>{
+ if(!t)return;
+ swipeX-=(e.clientX-t[0])/ppd(); swipeY+=(e.clientY-t[1])/ppd(); t=[e.clientX,e.clientY];
+});
+
+$('#go').onclick=async()=>{
+ $('#start').style.display='none';
+ document.documentElement.requestFullscreen?.().then(()=>screen.orientation.lock?.('landscape')).catch(()=>{});
+ addEventListener('deviceorientation',orient);
+ A.Aro[2]();
+ try{
+  v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}}});
+  await v.play();
+ }catch(e){msg.textContent='ক্যামেরা চালু হয়নি। ব্রাউজারে ক্যামেরার অনুমতি দিয়ে পেজটি আবার লোড করুন।';return}
+ msg.textContent='হাত চেনার ব্যবস্থা লোড হচ্ছে…';
+ try{
+  const cdn='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const m=await import(cdn+'/vision_bundle.mjs');
+  const files=await m.FilesetResolver.forVisionTasks(cdn+'/wasm');
+  hand=await m.HandLandmarker.createFromOptions(files,{
+   baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},
+   runningMode:'VIDEO',numHands:1});
+  msg.textContent='';
+ }catch(e){msg.textContent='হাত চেনা চালু হয়নি। ইন্টারনেট দেখুন। আপাতত স্ক্রিনে ছুঁয়ে ব্যবহার করুন।'}
+};
+
+function handStep(){
+ if(!hand||v.currentTime===last||!v.videoWidth)return;
+ last=v.currentTime;
+ lm=hand.detectForVideo(v,performance.now()).landmarks[0];
+ if(!lm){cur.style.display='none';pinch=false;drag=null;return}
+ const s=Math.max(innerWidth/v.videoWidth,innerHeight/v.videoHeight);
+ const W=v.videoWidth*s,H=v.videoHeight*s;
+ const px=i=>[(innerWidth-W)/2+lm[i].x*W,(innerHeight-H)/2+lm[i].y*H];
+ const [ax,ay]=px(4),[bx,by]=px(8),[wx,wy]=px(0),[mx,my]=px(9);
+ const ratio=Math.hypot(ax-bx,ay-by)/Math.hypot(wx-mx,wy-my);
+ cx+=((ax+bx)/2-cx)*.5; cy+=((ay+by)/2-cy)*.5;
+ cur.style.display='block'; cur.style.left=cx+'px'; cur.style.top=cy+'px';
+ const now=pinch?ratio<.5:ratio<.3;
+ const el=document.elementFromPoint(cx,cy);
+ document.querySelectorAll('.hot').forEach(b=>b.classList.remove('hot'));
+ el?.closest('button')?.classList.add('hot');
+ if(now&&!pinch){
+  const b=el?.closest('button');
+  if(b)b.click(); else if(el?.closest('.bar'))drag=el.closest('.win');
+ }
+ if(!now)drag=null;
+ if(drag){
+  drag.yaw=yaw+swipeX+(cx-innerWidth/2)/ppd();
+  drag.pitch=pitch+swipeY-(cy+drag.offsetHeight/2-20-innerHeight/2)/ppd();
+ }
+ pinch=now; cur.classList.toggle('pinch',now);
+}
+
+function loop(){
+ handStep();
+ for(const w of wins){w.style.left=innerWidth/2+wrap(w.yaw-yaw-swipeX)*ppd()-w.offsetWidth/2+'px';w.style.top=innerHeight/2-(w.pitch-pitch-swipeY)*ppd()-w.offsetHeight/2+'px'}
+ $('#time').textContent=new Date().toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'});
+ requestAnimationFrame(loop);
+}
+loop();
+</script></body></html>
