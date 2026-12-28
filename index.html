@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="bn"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>হাওয়ার জানালা</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Material+Symbols+Rounded">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Material+Symbols+Rounded:FILL@1">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:#0d1020;color:#fff;font-family:'Hind Siliguri',system-ui,sans-serif;touch-action:none;user-select:none}
@@ -34,6 +34,10 @@ video.media,img.media,iframe{width:100%;max-height:45vh;border:0;border-radius:1
 .app{width:70px}
 .body{max-height:calc(100vh - 140px)}
 @media(max-height:450px){.app i{width:36px;height:36px}.app i span{font-size:20px}.app{font-size:10px;padding:1px}#dock{bottom:4px;padding:3px 10px}.bar{padding:2px 8px 0 14px;font-size:14px}.bar button{padding:2px 10px}.body{padding:4px 8px 8px;max-height:calc(100vh - 115px)}}
+
+.app i{border:0;border-radius:32%;background:linear-gradient(165deg,#fff,#e9ebf3);box-shadow:0 8px 16px #0005,inset 0 -2px 3px #0000001a}
+.app i span{background:linear-gradient(150deg,hsl(var(--h) 85% 58%),hsl(calc(var(--h) + 35) 80% 40%));-webkit-background-clip:text;background-clip:text}
+.song{display:flex;gap:8px;align-items:center;width:100%;border-radius:12px;text-align:left;font-size:12px}.song img{width:70px;border-radius:8px}
 </style></head><body>
 <video id="v" playsinline muted></video><div id="msg"></div><div id="wins"></div>
 <div id="dock" class="glass"><div id="info"><b id="time"></b><span id="bat"></span></div></div><div id="cur"></div>
@@ -89,7 +93,24 @@ Control:['instant_mix',215,()=>{const b=win('Control');for(const [n,f] of [['উ
 Lens:['camera',235,()=>{const b=win('Lens');for(const [n,f] of [['সাদাকালো','grayscale(1)'],['উষ্ণ','sepia(.6)'],['রঙিন','saturate(2)'],['ঝাপসা','blur(12px)'],['স্বাভাবিক','']])b.append(btn(n,()=>v.style.filter=f))}],
 Settings:['manufacturing',220,()=>win('Settings').append(btn('ফুলস্ক্রিন',()=>document.documentElement.requestFullscreen()),btn('নতুন করে চালু',()=>location.reload()))],
 'Ber hou':['power_settings_new',260,()=>{v.srcObject?.getTracks().forEach(t=>t.stop());location.reload()}],
-YouTube:['smart_display',0,()=>ask('YouTube','ভিডিওর লিংক বা খোঁজার শব্দ','চালান',(q,b)=>{const id=q.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);if(!id)return go('https://youtube.com/results?search_query='+encodeURIComponent(q));b.innerHTML=`<iframe allow="autoplay;fullscreen" src="https://www.youtube.com/embed/${id[1]}?autoplay=1"></iframe>`})],
+YouTube:['smart_display',0,()=>{
+ const b=win('YouTube','<input placeholder="গানের নাম বা ভিডিওর লিংক"><div></div><div></div>'),[t,player,list]=b.children;field=t;t.onfocus=()=>field=t;
+ const play=id=>player.innerHTML=`<iframe allow="autoplay;fullscreen;encrypted-media" allowfullscreen src="https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1"></iframe>`;
+ const run=async()=>{
+  const q=t.value.trim();if(!q)return;
+  const id=q.match(/(?:youtu\.be\/|v=|shorts\/|live\/|embed\/)([\w-]{11})/);if(id)return play(id[1]);
+  const key=localStorage.getItem('ytkey');
+  if(!key){list.textContent='নাম দিয়ে খুঁজতে নিচে YouTube API key বসান, অথবা ভিডিওর লিংক পেস্ট করুন।';const k=document.createElement('input');k.placeholder='API key';list.append(k,btn('সেভ করুন',()=>{localStorage.setItem('ytkey',k.value.trim());run()}));return}
+  list.textContent='খোঁজা হচ্ছে…';
+  try{
+   const r=await(await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key))).json();
+   if(r.error){localStorage.removeItem('ytkey');list.textContent='Key কাজ করেনি: '+r.error.message;return}
+   list.textContent=r.items.length?'':'কিছু পাওয়া যায়নি';
+   for(const v of r.items){const x=btn('',()=>play(v.id.videoId));x.className='song';const i=new Image();i.src=v.snippet.thumbnails.default.url;const n=document.createElement('span');n.innerHTML=v.snippet.title;x.append(i,n.textContent);list.append(x)}
+  }catch{list.textContent='ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'}
+ };
+ t.onchange=run;b.insertBefore(btn('চালান',run),player);
+}],
 Browser:['public',200,()=>ask('Browser','ঠিকানা বা খোঁজার শব্দ','খুলুন',q=>go(/^\S+\.\S+$/.test(q)?'https://'+q.replace(/^https?:\/\//,''):'https://www.google.com/search?q='+encodeURIComponent(q)))],
 Cinema:['theaters',260,()=>pick('Cinema','video/*',media)],
 Kopa:['visibility_off',345,()=>{const t=v.srcObject?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;msg.textContent=t.enabled?'':'ক্যামেরা ঢাকা'}}],
@@ -129,10 +150,16 @@ $('#go').onclick=async()=>{
  }catch(e){msg.textContent='ক্যামেরা চালু হয়নি। ব্রাউজারে ক্যামেরার অনুমতি দিয়ে পেজটি আবার লোড করুন।';return}
  msg.textContent='হাত চেনার ব্যবস্থা লোড হচ্ছে…';
  try{
-  const cdn='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  const m=await import(cdn+'/vision_bundle.mjs');
+  const P='@mediapipe/tasks-vision@0.10.14';
+  let m,cdn,err;
+  for(const c of ['./mp','https://cdn.jsdelivr.net/npm/'+P,'https://unpkg.com/'+P]){
+   try{m=await import(c==='./mp'?new URL('mp/vision_bundle.mjs',location.href).href:c+'/vision_bundle.mjs');cdn=c==='./mp'?new URL('mp',location.href).href:c;break}catch(e){err=e}
+  }
+  if(!m)throw err;
   const files=await m.FilesetResolver.forVisionTasks(cdn+'/wasm');
-  const make=d=>m.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1});
+  let model='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  if(cdn.endsWith('/mp'))model=cdn+'/hand_landmarker.task';
+  const make=d=>m.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:model,delegate:d},runningMode:'VIDEO',numHands:1});
   try{hand=await make('GPU')}catch{hand=await make('CPU')}
   msg.textContent='';
  }catch(e){msg.textContent='হাত চেনা চালু হয়নি। ইন্টারনেট দেখুন। কারণ: '+(e?.message||e).toString().slice(0,120)}
